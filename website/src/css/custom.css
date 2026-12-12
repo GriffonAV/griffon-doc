@@ -63,3 +63,7 @@
 .settings-doc-button:active {
     transform: scale(0.98);
 }
+.button--primary,
+.button--primary:hover {
+    color: #fff;
+}

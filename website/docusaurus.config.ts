@@ -113,8 +113,12 @@ const config: Config = {
                     title: "Docs",
                     items: [
                         {
-                            label: "Tutorial",
+                            label: "Introduction",
                             to: "/docs/introduction",
+                        },
+                        {
+                            label: "Your first plugin",
+                            to: "/docs/first_plugin",
                         },
                     ],
                 },
