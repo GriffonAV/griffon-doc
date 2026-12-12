@@ -1,57 +1,65 @@
 ---
 sidebar_position: 5
-title: Packaging & Loading
-description: Bundling your plugin and loading it into Griffon.
+title: Packaging and installation
+description: Build the plugin ZIP, install it and remove it.
 ---
 
-# Packaging & Loading
+# Packaging and installation
 
-Once your manifest and your Rust library are ready, getting them into Griffon is the easy part.
+## Build the ZIP
 
-## 1. Build the library
-
-```bash
-cargo build --release
-```
-
-This produces your compiled `.so` (e.g. `target/release/libmy_plugin.so`).
-
-## 2. Double-check the manifest and library agree
-
-Before packaging, make sure:
-
-- The `uuid` in `[plugin]` (your `.toml`) matches `meta.uuid` in your `export_plugin!` call.
-- Every `fn = "..."` used in an `[[interactions.steps]]` block in the manifest is registered on your `PluginRouter` with `.method(...)`.
-- Every `tab` referenced by a `[[ui.sections]]` block exists in `[plugin].tabs`.
-
-Mismatches here won't necessarily fail to load — they tend to fail silently at the point a user clicks the affected button, so it's worth double-checking manually until we have tooling to validate this automatically.
-
-## 3. Zip the two files together
+From the root of the Griffon checkout:
 
 ```bash
-zip my_plugin.zip libmy_plugin.so my_plugin.toml
+cargo build --release -p my_plugin
+sh packaging/build-plugin-zips.sh target/release . target/plugins my_plugin
 ```
 
-The archive should contain just these two files — no folders, no extra assets.
+This writes `target/plugins/libmy_plugin.zip`. If you have
+[`just`](https://github.com/casey/just), `just package-plugin my_plugin` runs
+both commands.
 
-## 4. Load it into Griffon
+The ZIP must contain exactly two files, at its root:
 
-From the Griffon settings menu, load the `.zip` archive. Griffon will:
+```text
+libmy_plugin.so
+libmy_plugin.toml
+```
 
-1. Extract the manifest and build the UI described in `[ui]`, using the tabs and defaults from `[plugin]`/`[store]`.
-2. Dynamically load the `.so` and call `init()` to fetch metadata and register available functions.
-3. Wire up the `[[interactions]]` so that UI actions call into your library through `handle_message()`.
+## Rules checked at installation
 
-## Checklist
+| Rule | Error if broken |
+| --- | --- |
+| One `.so` and one `.toml` | *Archive contains multiple shared libraries / TOML manifests* |
+| Same name for both files | *The manifest and the library must have the same name* |
+| Each file under 256 MiB | *Plugin file is too large* |
 
-- [ ] `Cargo.toml` has `crate-type = ["cdylib"]`
-- [ ] `export_plugin!` has real metadata, with a `uuid` matching the manifest's `uuid`
-- [ ] Every manifest `fn = "..."` has a matching `.method(...)` on the router
-- [ ] Each function has a unit test using `PluginRouter::call_json`
-- [ ] Manifest's `tabs` cover every `tab` used by a section
-- [ ] Every `fn = "..."` in an interaction step matches a function your library implements
-- [ ] `cargo build --release` succeeds and produces a `.so`
-- [ ] `.so` and `.toml` zipped together with no extra files
-- [ ] Plugin loads in Griffon, all tabs render, and at least one function call round-trips correctly
+Before packaging, also check that:
 
-That's the full loop — manifest to UI, UI actions to interactions, interactions to your Rust functions, and results back into the store to refresh the UI. As mentioned in the [overview](./01-overview.md), tooling to reduce or generate the manifest automatically is planned but not available yet, so this manual workflow is the current path for building a plugin.
+- `uuid` in `export_plugin!` equals `id` and `uuid` in `[plugin]`;
+- every `call`, `load` and table action names a function registered with `.method(...)`.
+
+## Install
+
+1. Open **Settings** › **Extensions**.
+2. Click **Select .zip** and choose the ZIP.
+3. Click **Install extension** and enter the administrator password.
+
+The plugin appears in **Overview** › *Installed Extensions* and in the sidebar.
+Installing a ZIP with the same file names overwrites the installed files.
+
+## Remove
+
+In **Settings** › **Extensions**, click **Delete** next to the plugin and confirm.
+
+## Development without installing
+
+In a development build of Griffon, plugins are read from `.config/griffon` in
+the repository. Copy both files there and restart the daemon:
+
+```bash
+cp target/release/libmy_plugin.so plugins/my_plugin/libmy_plugin.toml .config/griffon/
+```
+
+The GUI reads the manifest each time the plugin page opens: after editing only
+the `.toml`, copy it again and reopen the page.
